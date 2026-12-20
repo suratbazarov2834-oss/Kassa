@@ -14,6 +14,7 @@ android {
         targetSdk 34
         versionCode runNumber
         versionName "1.${runNumber}"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -49,4 +50,7 @@ android {
 dependencies {
     // FileProvider — чтобы открыть отчёт в Excel/просмотре PDF или отправить его в Telegram
     implementation 'androidx.core:core:1.13.1'
+    // проверка отчётов на эмуляторе (в приложение не попадает)
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
 }

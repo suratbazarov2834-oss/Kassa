@@ -18,6 +18,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import androidx.core.content.FileProvider;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -211,6 +214,22 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static String mime(File f) {
+        return f.getName().toLowerCase(Locale.ROOT).endsWith(".pdf") ? "application/pdf"
+                : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    }
+
+    /** Строка для JSON-ответа. */
+    private static String q(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (char c : s.toCharArray()) {
+            if (c == '"' || c == '\\') b.append('\\').append(c);
+            else if (c < 0x20) b.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+            else b.append(c);
+        }
+        return b.append('"').toString();
+    }
+
     private class Bridge {
         @JavascriptInterface
         public String load() {
@@ -251,6 +270,70 @@ public class MainActivity extends Activity {
                 return where() + "/export/" + safe;
             } catch (Exception e) {
                 return "";
+            }
+        }
+
+        /**
+         * Отчёт за период в Excel (.xlsx) или PDF — в папку export рядом с кассой.
+         * Ответ для интерфейса: {"path": полный путь, "shown": как показать человеку} или {"error": "..."}.
+         */
+        @JavascriptInterface
+        public String exportReport(String format, String name, String json) {
+            try {
+                Report r = ReportJson.parse(json);
+                boolean pdf = "pdf".equals(format);
+                String safe = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+                if (!safe.toLowerCase(Locale.ROOT).endsWith(pdf ? ".pdf" : ".xlsx")) safe += pdf ? ".pdf" : ".xlsx";
+                File dir = new File(dataDir(), "export");
+                if (!dir.exists()) dir.mkdirs();
+                File f = new File(dir, safe);
+                File tmp = new File(dir, safe + ".tmp");
+                try (OutputStream out = new FileOutputStream(tmp)) {
+                    if (pdf) AndroidPdf.write(r, out); else Xlsx.write(r, out);
+                }
+                if (f.exists() && !f.delete()) throw new Exception("файл занят");
+                if (!tmp.renameTo(f)) throw new Exception("не удалось переименовать");
+                return "{\"path\":" + q(f.getAbsolutePath()) + ",\"shown\":" + q(where() + "/export/" + safe) + "}";
+            } catch (Throwable e) {
+                return "{\"error\":" + q(String.valueOf(e.getMessage())) + "}";
+            }
+        }
+
+        /** Открыть файл подходящей программой (Excel, Google Таблицы, просмотр PDF). false — такой программы нет. */
+        @JavascriptInterface
+        public boolean openFile(String path) {
+            try {
+                File f = new File(path);
+                Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
+                Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime(f))
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (i.resolveActivity(getPackageManager()) == null && Build.VERSION.SDK_INT < 30) return false;
+                runOnUiThread(() -> {
+                    try { startActivity(i); }
+                    catch (ActivityNotFoundException e) {
+                        Toast.makeText(MainActivity.this, "Нет программы, чтобы открыть файл. Нажмите «Поделиться».", Toast.LENGTH_LONG).show();
+                    }
+                });
+                return true;
+            } catch (Throwable e) {
+                return false;
+            }
+        }
+
+        /** Отправить файл: Telegram, почта, Google Диск… */
+        @JavascriptInterface
+        public void shareFile(String path) {
+            try {
+                File f = new File(path);
+                Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
+                Intent i = new Intent(Intent.ACTION_SEND).setType(mime(f)).putExtra(Intent.EXTRA_STREAM, u)
+                        .putExtra(Intent.EXTRA_SUBJECT, f.getName()).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(i, "Отправить отчёт");
+                chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> {
+                    try { startActivity(chooser); } catch (Exception ignored) { }
+                });
+            } catch (Throwable ignored) {
             }
         }
 

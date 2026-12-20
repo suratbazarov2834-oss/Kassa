@@ -45,3 +45,8 @@ android {
         abortOnError false
     }
 }
+
+dependencies {
+    // FileProvider — чтобы открыть отчёт в Excel/просмотре PDF или отправить его в Telegram
+    implementation 'androidx.core:core:1.13.1'
+}

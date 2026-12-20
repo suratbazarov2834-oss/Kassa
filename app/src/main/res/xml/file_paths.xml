@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Документы/Семейная касса/export -->
+    <external-path name="docs" path="." />
+    <!-- если доступа к папкам нет: память приложения -->
+    <external-files-path name="own" path="." />
+    <files-path name="inner" path="." />
+</paths>

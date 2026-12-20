@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   emulator:
     runs-on: ubuntu-latest
@@ -47,6 +50,16 @@ jobs:
             adb exec-out run-as uz.family.kassa cat files/test-report.pdf > test-report.pdf
             adb exec-out run-as uz.family.kassa cat files/test-report.xlsx > test-report.xlsx
             grep -q "OK (1 test)" instrument.txt
+
+      - name: Результат — в ветку ci-test
+        if: always()
+        run: |
+          mkdir -p /tmp/out && cp test-report.pdf test-report.xlsx instrument.txt /tmp/out/ 2>/dev/null || true
+          cd /tmp/out
+          git init -q -b ci-test
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add -A && git commit -q -m "Проверка отчётов ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-test
 
       - uses: actions/upload-artifact@v4
         if: always()

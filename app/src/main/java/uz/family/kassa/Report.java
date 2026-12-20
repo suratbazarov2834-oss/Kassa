@@ -74,9 +74,9 @@ public class Report {
         return (neg && (whole != 0 || !frac.isEmpty()) ? "−" : "") + sb + frac;
     }
 
-    /** Сумма записи одной строкой: «−120 000 сум», «+3 500 000 сум», «100 $ → 1 278 000 сум». */
+    /** Сумма записи одной строкой: «−120 000 сум», «+3 500 000 сум», «100 $ » 1 278 000 сум». */
     public static String rowAmount(Row r) {
-        if ("ex".equals(r.type)) return money(r.amount, r.cur) + " → " + money(r.amount2, r.cur2);
+        if ("ex".equals(r.type)) return money(r.amount, r.cur) + " » " + money(r.amount2, r.cur2);
         return ("in".equals(r.type) ? "+" : "−") + money(r.amount, r.cur);
     }
 
